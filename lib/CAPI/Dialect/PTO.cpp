@@ -79,6 +79,8 @@ PTO_ENUM_MIRROR_EQ(StoreL2Hint, NormalLastVictim,
 PTO_ENUM_MIRROR_EQ(StoreL2Hint, NormalPersistent,
                    MlirPTOStoreL2Hint::NormalPersistent);
 PTO_ENUM_MIRROR_EQ(StoreL2Hint, NotAllocClean, MlirPTOStoreL2Hint::NotAllocClean);
+PTO_ENUM_MIRROR_EQ(StoreL2Hint, WtShareFirstVictim,
+                   MlirPTOStoreL2Hint::WtShareFirstVictim);
 
 PTO_ENUM_MIRROR_EQ(BLayout, RowMajor, MlirPTOBLayout::RowMajor);
 PTO_ENUM_MIRROR_EQ(BLayout, ColMajor, MlirPTOBLayout::ColMajor);

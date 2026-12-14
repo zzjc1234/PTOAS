@@ -80,6 +80,7 @@ enum class MlirPTOStoreL2Hint {
   NormalLastVictim = 1,
   NormalPersistent = 2,
   NotAllocClean = 4,
+  WtShareFirstVictim = 12,
 };
 
 enum class MlirPTOBLayout {

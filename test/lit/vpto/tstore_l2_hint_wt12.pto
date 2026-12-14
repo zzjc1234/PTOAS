@@ -1,0 +1,72 @@
+// Copyright (c) 2026 Huawei Technologies Co., Ltd.
+// This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+// CANN Open Software License Agreement Version 2.0 (the "License").
+// Please refer to the License for details. You may not use this file except in compliance with the License.
+// THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+// INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+// See LICENSE in the root of the software repository for the full text of the License.
+
+// RUN: split-file %s %t
+// RUN: ptoas --pto-arch=a5 --pto-backend=vpto --emit-vpto %t/vec.pto -o - | FileCheck %s --check-prefix=VEC
+// RUN: ptoas --pto-arch=a5 --pto-backend=vpto --emit-vpto %t/acc.pto -o - | FileCheck %s --check-prefix=ACC
+// RUN: ptoas --pto-arch=a5 --pto-backend=vpto --emit-vpto-llvm-ir %t/vec.pto -o - | FileCheck %s --check-prefix=VEC-LLVM
+// RUN: ptoas --pto-arch=a5 --pto-backend=vpto --emit-vpto-llvm-ir %t/acc.pto -o - | FileCheck %s --check-prefix=ACC-LLVM
+
+//--- vec.pto
+!vec = !pto.tile_buf<vec, 16x32xf32>
+!part = !pto.partition_tensor_view<16x32xf32>
+module attributes {pto.target_arch = "a5", pto.kernel_kind = #pto.kernel_kind<vector>} {
+  func.func @vec_store(%default: !pto.ptr<f32>, %hinted: !pto.ptr<f32>) attributes {pto.aicore} {
+    %c0 = arith.constant 0 : index
+    %c1 = arith.constant 1 : index
+    %c16 = arith.constant 16 : index
+    %c32 = arith.constant 32 : index
+    %default_view = pto.make_tensor_view %default, shape = [%c16, %c32], strides = [%c32, %c1] : !pto.tensor_view<16x32xf32>
+    %hinted_view = pto.make_tensor_view %hinted, shape = [%c16, %c32], strides = [%c32, %c1] : !pto.tensor_view<16x32xf32>
+    %default_part = pto.partition_view %default_view, offsets = [%c0, %c0], sizes = [%c16, %c32]
+      : !pto.tensor_view<16x32xf32> -> !part
+    %hinted_part = pto.partition_view %hinted_view, offsets = [%c0, %c0], sizes = [%c16, %c32]
+      : !pto.tensor_view<16x32xf32> -> !part
+    %tile = pto.alloc_tile : !vec
+    pto.tstore ins(%tile : !vec) outs(%default_part : !part)
+    pto.tstore ins(%tile : !vec) outs(%hinted_part : !part)
+      {l2_hint = #pto.store_l2_hint<wt_share_first_victim>}
+    return
+  }
+}
+
+// VEC-LABEL: func.func @vec_store
+// VEC-DAG: %[[ZERO:.*]] = arith.constant 0 : i64
+// VEC-DAG: %[[WT12:.*]] = arith.constant 12 : i64
+// VEC: pto.copy_ubuf_to_gm {{[^,]+}}, {{[^,]+}}, {{[^,]+}}, {{[^,]+}}, {{[^,]+}}, %[[ZERO]],
+// VEC: pto.copy_ubuf_to_gm {{[^,]+}}, {{[^,]+}}, {{[^,]+}}, {{[^,]+}}, {{[^,]+}}, %[[WT12]],
+
+// VEC-LLVM-LABEL: define void @vec_store
+// VEC-LLVM: call void @llvm.hivm.MOV.UB.TO.OUT.ALIGN.V2.DV({{.*}}, i64 4294967552,
+// VEC-LLVM: call void @llvm.hivm.MOV.UB.TO.OUT.ALIGN.V2.DV({{.*}}, i64 -4611686014132420352,
+
+//--- acc.pto
+!acc = !pto.tile_buf<loc=acc, dtype=f32, rows=16, cols=32, v_row=16, v_col=32, blayout=col_major, slayout=row_major, fractal=1024, pad=0>
+!part = !pto.partition_tensor_view<16x32xf32>
+module attributes {pto.target_arch = "a5", pto.kernel_kind = #pto.kernel_kind<cube>} {
+  func.func @acc_store(%dst: !pto.ptr<f32>) attributes {pto.aicore} {
+    %c0 = arith.constant 0 : index
+    %c1 = arith.constant 1 : index
+    %c16 = arith.constant 16 : index
+    %c32 = arith.constant 32 : index
+    %view = pto.make_tensor_view %dst, shape = [%c16, %c32], strides = [%c32, %c1] : !pto.tensor_view<16x32xf32>
+    %part = pto.partition_view %view, offsets = [%c0, %c0], sizes = [%c16, %c32]
+      : !pto.tensor_view<16x32xf32> -> !part
+    %tile = pto.alloc_tile : !acc
+    pto.tstore ins(%tile : !acc) outs(%part : !part)
+      {l2_hint = #pto.store_l2_hint<wt_share_first_victim>}
+    return
+  }
+}
+
+// ACC-LABEL: func.func @acc_store
+// ACC: %[[FIX_CFG:.*]] = arith.constant 8796093808656 : i64
+// ACC: pto.copy_matrix_cc_to_gm {{.*}}%[[FIX_CFG]]
+
+// ACC-LLVM-LABEL: define void @acc_store
+// ACC-LLVM: call void @llvm.hivm.FIX.L0C.TO.OUT.f32.EXT({{.*}}, i64 8796093808656)

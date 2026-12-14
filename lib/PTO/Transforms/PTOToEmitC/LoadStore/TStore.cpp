@@ -34,6 +34,9 @@ static StringRef storeL2HintToken(StoreL2Hint hint) {
     return "pto::TStoreL2Hint::NormalPersistent";
   case StoreL2Hint::NotAllocClean:
     return "pto::TStoreL2Hint::NotAllocClean";
+  case StoreL2Hint::WtShareFirstVictim:
+    // The pinned PTO-ISA accepts the encoded mode without a named enumerator.
+    return "static_cast<pto::TStoreL2Hint>(12)";
   }
   return {};
 }

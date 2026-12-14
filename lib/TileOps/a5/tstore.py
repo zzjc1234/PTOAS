@@ -49,6 +49,7 @@ def _emit_store(src, dst, n_burst, len_burst, ub_stride, gm_stride, src_stride2,
             len_burst,
             nburst=(n_burst, ub_stride, gm_stride),
             loops=loops or None,
+            l2_cache=pto.get_op_attr("l2_cache", "nmfv"),
         )
         return
 
@@ -59,6 +60,7 @@ def _emit_store(src, dst, n_burst, len_burst, ub_stride, gm_stride, src_stride2,
             len_burst,
             nburst=(n_burst, ub_stride, gm_stride),
             loops=loops or None,
+            l2_cache=pto.get_op_attr("l2_cache", "nmfv"),
         )
 
 
@@ -94,6 +96,7 @@ def template_tstore_nd(src: pto.Tile, dst: pto.PartitionTensorView):
             dst.as_ptr(),
             valid_cols * elem_bytes,
             nburst=(valid_rows, ub_cols * elem_bytes, row_stride * elem_bytes),
+            l2_cache=pto.get_op_attr("l2_cache", "nmfv"),
         )
         return
 
@@ -177,6 +180,7 @@ def template_tstore_nz(src: pto.Tile, dst: pto.PartitionTensorView):
             pto.addptr(gm_ptr, i * s0),
             len_burst,
             nburst=(n_burst, ub_stride, gm_stride),
+            l2_cache=pto.get_op_attr("l2_cache", "nmfv"),
         )
 
 
@@ -209,7 +213,7 @@ def template_tstore_acc_to_gm_nz2nd(src: pto.Tile, dst: pto.PartitionTensorView)
         src_stride,
         dst_stride,
         0,
-        0,
+        pto.get_op_attr("l2_cache", "nmfv"),
         layout="nz2nd",
     )
 
@@ -244,7 +248,7 @@ def template_tstore_acc_to_gm_nz2dn(src: pto.Tile, dst: pto.PartitionTensorView)
         src_stride,
         dst_stride,
         0,
-        0,
+        pto.get_op_attr("l2_cache", "nmfv"),
         layout=("nz2dn", loop0_src_stride),
     )
 
@@ -300,7 +304,7 @@ def template_tstore_acc_to_gm_nz2nz(src: pto.Tile, dst: pto.PartitionTensorView)
         src_stride,
         dst_stride,
         0,
-        0,
+        pto.get_op_attr("l2_cache", "nmfv"),
         layout=("nz2nz", 1),
     )
 
@@ -334,7 +338,7 @@ def template_tstore_fp_acc_to_gm(src: pto.Tile, dst: pto.PartitionTensorView, fp
         src_stride,
         dst_stride,
         0,
-        0,
+        pto.get_op_attr("l2_cache", "nmfv"),
         layout="nz2nd",
         pre_quant=(fp.as_ptr(), quant_mode),
     )

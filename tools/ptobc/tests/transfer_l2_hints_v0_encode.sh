@@ -24,5 +24,6 @@ done
 for mode in not_alloc_keep not_alloc_drop; do
   grep -F "#pto.load_l2_hint<${mode}>" "${OUT_DIR}/hints.pto" >/dev/null
 done
+grep -F "#pto.store_l2_hint<wt_share_first_victim>" "${OUT_DIR}/hints.pto" >/dev/null
 "${PTOBC_BIN}" encode "${OUT_DIR}/hints.pto" -o "${OUT_DIR}/hints-again.ptobc"
 cmp "${OUT_DIR}/hints.ptobc" "${OUT_DIR}/hints-again.ptobc"

@@ -1765,7 +1765,12 @@ def mte_l0c_gm(
     sat=None,
     atomic=None,
 ):
-    """``pto.mte_l0c_gm`` – ACC to GM structured writeback."""
+    """``pto.mte_l0c_gm`` – ACC to GM structured writeback.
+
+    ``l2_cache_ctrl`` accepts the encoded value or an ``mte_store`` cache token.
+    """
+    if isinstance(l2_cache_ctrl, str):
+        l2_cache_ctrl = _normalize_mte_store_l2_cache(l2_cache_ctrl, context="mte_l0c_gm l2_cache_ctrl")
     _pto.MteL0cGmOp(
         unwrap_surface_value(source),
         unwrap_surface_value(destination),

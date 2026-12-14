@@ -870,6 +870,9 @@ def TStoreOp: PTO_TOp<"tstore", [
   let summary = "PTO data store operation (TileBuf -> PartitionView).";
   let description = [{
     Stores data from a 2D physical tile buffer back to a high-dimensional logical partition view.
+    The optional `l2_hint` selects a native Vec or ACC store mode on A5.
+    VPTO supports `wt_share_first_victim` with the default phase, atomic
+    and ReLU options and without scalar pre-quantization.
     
     DPS form:
       pto.tstore ins(%tile_buf) outs(%partition_view)
@@ -902,6 +905,8 @@ def TStoreOp: PTO_TOp<"tstore", [
   }];
 
   let extraClassDeclaration = [{
+    bool canLowerL2HintToVPTO();
+
     ::mlir::pto::PIPE getPipe() {
       // pto-isa lowers TSTORE differently depending on the source tile domain:
       //   - ACC (L0C) -> GM uses the FIX pipe (copy_matrix_cc_to_gm).

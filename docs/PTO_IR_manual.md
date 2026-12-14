@@ -1320,7 +1320,7 @@ pto.tload ins(%weight : !pto.partition_tensor_view<16x16xf16>)
           {cache_policy = #pto.load_cache_policy<l2_bypass>}
 ```
 
-**Native A5 L2 hints (EmitC backend):**
+**Native A5 L2 hints:**
 
 Attach `l2_hint` to each transfer to select the exact PTO-ISA mode. Load and
 store attributes are distinct because their encodings differ:
@@ -1333,6 +1333,7 @@ store attributes are distinct because their encodings differ:
 | `not_alloc_keep` | 4 | Unsupported |
 | `not_alloc_clean` | 5 | 4 |
 | `not_alloc_drop` | 6 | Unsupported |
+| `wt_share_first_victim` | Unsupported | 12 |
 
 ```mlir
 pto.tload ins(%pv : !pto.partition_tensor_view<16x16xf32>)
@@ -1350,21 +1351,28 @@ ordinary call; an explicit `normal_first_victim` remains an explicit template
 argument even though its encoding is zero. Each transfer keeps its selected
 hint through layout inference, synchronization and memory planning.
 
-Hints require the A5 target and EmitC backend. A load hint cannot be combined
+The `wt_share_first_victim` mode is available on Vec and ACC stores. EmitC
+uses `TSTORE<static_cast<pto::TStoreL2Hint>(12)>` for compatibility with
+PTO-ISA revisions that forward the mode by value.
+
+Hints require the A5 target. EmitC supports every mode listed above. VPTO
+supports `wt_share_first_victim` on Vec and ACC stores with default phase,
+atomic and ReLU options and without scalar pre-quantization. VPTO TileLib
+forwards mode 12 to the native store descriptor. A load hint cannot be combined
 with `cache_policy = l2_bypass` or an `offset` operand. Generic cache policies
 do not implicitly select an A5 hint. Existing unannotated transfers and the
 A2/A3 cache-policy/byte-offset lowering retain their behavior.
 
-Generated hinted transfers require PTO-ISA commit
+EmitC transfers with hints require PTO-ISA commit
 `b5d268128cce55c46b908d9987edc6b5f88f66fb` or a compatible descendant. This
 revision forwards store hints through the ACC/FIXPIPE path to the instruction's
 L2 control field, including ReLU and scalar/FP quantization. Earlier revisions
 can accept the C++ argument while silently ignoring it on ACC stores.
 
 Python builders accept `l2_hint=pto.LoadL2Hint.NormalPersistent` on `TLoadOp`
-and `l2_hint=pto.StoreL2Hint.NotAllocClean` on `TStoreOp`, or the corresponding
-`LoadL2HintAttr` / `StoreL2HintAttr` instances. The enums use the exact encodings
-above; attribute construction rejects invalid integers.
+and `l2_hint=pto.StoreL2Hint.WtShareFirstVictim` on `TStoreOp`. They also
+accept the corresponding `LoadL2HintAttr` / `StoreL2HintAttr` instances.
+The enums use the encodings above. Attribute construction rejects invalid integers.
 
 ---
 
@@ -1516,8 +1524,8 @@ For each element (i, j) in the tile valid region:
     - Static/runtime column bound checks on `src`: `1 <= cols <= 4095` and `1 <= valid_shape[1] <= 4095` (when static).
 - A5 checks:
   - `src.loc` must be `vec` or `acc` (A5 does not support `mat` here).
-  - Native `l2_hint` requires the EmitC backend and the PTO-ISA revision specified
-    above. Vec and ACC stores accept all four store hints, including ACC phase,
+  - EmitC stores with `l2_hint` require the PTO-ISA revision specified
+    above. Vec and ACC stores accept all five store hints, including ACC phase,
     atomic, ReLU and scalar/FP quantization forms. The selected hint precedes
     existing template arguments; destination, source and quantization operands
     keep their original order.

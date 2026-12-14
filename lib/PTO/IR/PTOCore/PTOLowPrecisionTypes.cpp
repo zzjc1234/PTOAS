@@ -177,9 +177,13 @@ static LogicalResult dispatchVerifierByArch(Operation *op, FnA2A3 &&verifyA2A3,
 
 // Native transfer hints describe A5 ISA modes. Reject backends that replace
 // transfers without forwarding the hint rather than silently losing it.
-static LogicalResult verifyTransferL2HintTarget(Operation *op) {
+static LogicalResult verifyTransferL2HintTarget(Operation *op,
+                                                bool supportsVPTO = false) {
   if (getVerifierTargetArch(op) != VerifierTargetArch::A5) {
     return op->emitOpError("l2_hint requires the A5 target");
+  }
+  if (supportsVPTO) {
+    return success();
   }
   for (Operation *parent = op; parent; parent = parent->getParentOp()) {
     if (auto backend = parent->getAttrOfType<StringAttr>("pto.backend")) {

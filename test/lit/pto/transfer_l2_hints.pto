@@ -45,6 +45,8 @@ module attributes {pto.target_arch = "a5"} {
       {l2_hint = #pto.store_l2_hint<normal_persistent>}
     pto.tstore ins(%tile : !vec) outs(%view : !view)
       {l2_hint = #pto.store_l2_hint<not_alloc_clean>}
+    pto.tstore ins(%tile : !vec) outs(%view : !view)
+      {l2_hint = #pto.store_l2_hint<wt_share_first_victim>}
     return
   }
 }
@@ -64,6 +66,7 @@ module attributes {pto.target_arch = "a5"} {
 // CPP: TSTORE<pto::TStoreL2Hint::NormalLastVictim>([[VIEW]], [[TILE]]);
 // CPP: TSTORE<pto::TStoreL2Hint::NormalPersistent>([[VIEW]], [[TILE]]);
 // CPP: TSTORE<pto::TStoreL2Hint::NotAllocClean>([[VIEW]], [[TILE]]);
+// CPP: TSTORE<static_cast<pto::TStoreL2Hint>(12)>([[VIEW]], [[TILE]]);
 
 // IR-LABEL: @unhinted(
 // IR-NOT: l2_hint
@@ -79,3 +82,4 @@ module attributes {pto.target_arch = "a5"} {
 // IR: l2_hint = #pto.store_l2_hint<normal_last_victim>
 // IR: l2_hint = #pto.store_l2_hint<normal_persistent>
 // IR: l2_hint = #pto.store_l2_hint<not_alloc_clean>
+// IR: l2_hint = #pto.store_l2_hint<wt_share_first_victim>

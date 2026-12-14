@@ -152,7 +152,8 @@ static void registerPTOTransferL2HintEnums(py::module_ &m) {
         .value("NormalFirstVictim", MlirPTOStoreL2Hint::NormalFirstVictim)
         .value("NormalLastVictim", MlirPTOStoreL2Hint::NormalLastVictim)
         .value("NormalPersistent", MlirPTOStoreL2Hint::NormalPersistent)
-        .value("NotAllocClean", MlirPTOStoreL2Hint::NotAllocClean);
+        .value("NotAllocClean", MlirPTOStoreL2Hint::NotAllocClean)
+        .value("WtShareFirstVictim", MlirPTOStoreL2Hint::WtShareFirstVictim);
 }
 
 static void registerPTOUrmaEnums(py::module_& m)

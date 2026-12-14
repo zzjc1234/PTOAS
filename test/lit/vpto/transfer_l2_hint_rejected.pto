@@ -9,13 +9,13 @@
 // RUN: not ptoas --pto-arch=a5 --pto-backend=vpto --emit-vpto %s 2>&1 | FileCheck %s
 
 module attributes {pto.target_arch = "a5"} {
-  func.func @hinted_vpto(%src: !pto.partition_tensor_view<16x16xf32>,
-                        %dst: !pto.tile_buf<vec, 16x16xf32>) {
-    pto.tload ins(%src : !pto.partition_tensor_view<16x16xf32>)
-      outs(%dst : !pto.tile_buf<vec, 16x16xf32>)
-      {l2_hint = #pto.load_l2_hint<normal_persistent>}
+  func.func @hinted_vpto(%src: !pto.tile_buf<vec, 16x16xf32>,
+                        %dst: !pto.partition_tensor_view<16x16xf32>) {
+    pto.tstore ins(%src : !pto.tile_buf<vec, 16x16xf32>)
+      outs(%dst : !pto.partition_tensor_view<16x16xf32>)
+      {l2_hint = #pto.store_l2_hint<normal_last_victim>}
     return
   }
 }
 
-// CHECK: l2_hint requires the EmitC backend
+// CHECK: 'pto.tstore' op l2_hint requires the EmitC backend

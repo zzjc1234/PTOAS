@@ -21,7 +21,10 @@ LOAD_MODES = (
     ("NotAllocClean", "not_alloc_clean", 5),
     ("NotAllocDrop", "not_alloc_drop", 6),
 )
-STORE_MODES = LOAD_MODES[:3] + (("NotAllocClean", "not_alloc_clean", 4),)
+STORE_MODES = LOAD_MODES[:3] + (
+    ("NotAllocClean", "not_alloc_clean", 4),
+    ("WtShareFirstVictim", "wt_share_first_victim", 12),
+)
 
 
 def check_modes(enum_type, attr_type, spelling, modes):

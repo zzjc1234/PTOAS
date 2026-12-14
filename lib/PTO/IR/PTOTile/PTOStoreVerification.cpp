@@ -109,9 +109,17 @@ static LogicalResult verifyTStoreA5(TStoreOp op) {
                            dstPart.getElementType());
 }
 
+bool TStoreOp::canLowerL2HintToVPTO() {
+  auto hint = getL2HintAttr();
+  return hint && hint.getValue() == StoreL2Hint::WtShareFirstVictim &&
+         getStPhase() == STPhase::Unspecified &&
+         getAtomicType() == AtomicType::AtomicNone &&
+         getReluPreMode() == ReluPreMode::NoRelu && !getPreQuantScalar();
+}
+
 LogicalResult TStoreOp::verify() {
   if (getL2HintAttr() &&
-      failed(verifyTransferL2HintTarget(getOperation()))) {
+      failed(verifyTransferL2HintTarget(getOperation(), canLowerL2HintToVPTO()))) {
     return failure();
   }
   bool hasFp = static_cast<bool>(getFp());

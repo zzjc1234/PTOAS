@@ -198,7 +198,8 @@ def PTO_StoreL2HintEnum : PTO_I32Enum<
     I32EnumAttrCase<"NormalFirstVictim", 0, "normal_first_victim">,
     I32EnumAttrCase<"NormalLastVictim", 1, "normal_last_victim">,
     I32EnumAttrCase<"NormalPersistent", 2, "normal_persistent">,
-    I32EnumAttrCase<"NotAllocClean", 4, "not_alloc_clean">
+    I32EnumAttrCase<"NotAllocClean", 4, "not_alloc_clean">,
+    I32EnumAttrCase<"WtShareFirstVictim", 12, "wt_share_first_victim">
   ]>;
 
 def PTO_StoreL2HintAttr

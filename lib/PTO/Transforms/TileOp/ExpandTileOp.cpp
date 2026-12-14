@@ -672,6 +672,18 @@ static void appendPrecisionAttrs(
 static LogicalResult appendOpContextAttrs(
     Operation *op,
     SmallVectorImpl<std::pair<std::string, std::string>> &attrs) {
+  if (auto load = dyn_cast<pto::TLoadOp>(op); load && load.getL2HintAttr()) {
+    return op->emitOpError(
+        "cannot expand l2_hint through TileLib; use the EmitC backend");
+  }
+  if (auto store = dyn_cast<pto::TStoreOp>(op); store && store.getL2HintAttr()) {
+    if (!store.canLowerL2HintToVPTO()) {
+      return op->emitOpError("l2_hint requires the EmitC backend");
+    }
+    static_assert(static_cast<uint32_t>(pto::StL2Cache::WTSFV) ==
+                  static_cast<uint32_t>(pto::StoreL2Hint::WtShareFirstVictim));
+    attrs.emplace_back("l2_cache", pto::stringifyStL2Cache(pto::StL2Cache::WTSFV).str());
+  }
   if (auto tcvt = dyn_cast<pto::TCvtOp>(op)) {
     appendTCvtContextAttrs(tcvt, attrs);
   }
@@ -1434,10 +1446,6 @@ LogicalResult ExpandState::expandTileOpsInFunction(func::FuncOp func,
   });
 
   for (auto *op : tileOps) {
-    if (isa<pto::TLoadOp, pto::TStoreOp>(op) && op->hasAttr("l2_hint")) {
-      return op->emitOpError(
-          "cannot expand l2_hint through TileLib; use the EmitC backend");
-    }
     auto specKey = buildSpecKey(op);
     if (failed(specKey)) {
       return failure();
