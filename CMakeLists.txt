@@ -169,6 +169,39 @@ message(STATUS "MLIR CMake Dir: ${MLIR_CMAKE_DIR}")
 list(APPEND CMAKE_MODULE_PATH "${MLIR_CMAKE_DIR}")
 include(AddMLIR)
 
+# MLIR interns implicit trait TypeIDs using compiler-generated type names.
+# Check the SCF terminator trait with hidden symbols, as in the PTOAS shared
+# runtime, so symbol interposition cannot conceal an incompatible MLIR build.
+if(NOT CMAKE_CROSSCOMPILING AND CMAKE_CXX_COMPILER_ID MATCHES "^(GNU|Clang|AppleClang)$")
+  include(CheckCXXSourceRuns)
+  include(CMakePushCheckState)
+  cmake_push_check_state(RESET)
+  set(CMAKE_REQUIRED_FLAGS "-fvisibility=hidden")
+  set(CMAKE_REQUIRED_INCLUDES ${LLVM_INCLUDE_DIRS} ${MLIR_INCLUDE_DIRS})
+  set(CMAKE_REQUIRED_LIBRARIES MLIRSCFDialect MLIRIR)
+  unset(PTOAS_MLIR_TERMINATOR_TYPE_ID_MATCHES CACHE)
+  check_cxx_source_runs([=[
+    #include "mlir/Dialect/SCF/IR/SCF.h"
+    #include "mlir/IR/MLIRContext.h"
+    #include "mlir/IR/OperationSupport.h"
+
+    int main() {
+      mlir::MLIRContext context;
+      context.loadDialect<mlir::scf::SCFDialect>();
+      auto yield = mlir::RegisteredOperationName::lookup(
+          mlir::scf::YieldOp::getOperationName(), &context);
+      return yield && yield->hasTrait<mlir::OpTrait::IsTerminator>() ? 0 : 1;
+    }
+  ]=] PTOAS_MLIR_TERMINATOR_TYPE_ID_MATCHES)
+  cmake_pop_check_state()
+  if(NOT PTOAS_MLIR_TERMINATOR_TYPE_ID_MATCHES)
+    message(FATAL_ERROR
+      "Could not verify the MLIR SCF terminator trait with the PTOAS toolchain. "
+      "Use the C++ compiler and ABI flags that built LLVM/MLIR, or rebuild "
+      "LLVM/MLIR with the selected PTOAS compiler. See CMake's configure log.")
+  endif()
+endif()
+
 # =========================================================
 # 3. 配置构建环境
 # =========================================================

@@ -1,0 +1,46 @@
+// Copyright (c) 2026 Huawei Technologies Co., Ltd.
+// This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+// CANN Open Software License Agreement Version 2.0 (the "License").
+// Please refer to the License for details. You may not use this file except in compliance with the License.
+// THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+// INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+// See LICENSE in the root of the software repository for the full text of the License.
+
+// RUN: ptoas --pto-arch=a5 --pto-backend=vpto --vmi-fastmath=false --emit-vpto --vpto-scheduler-trace %s -o %t.vpto > %t.trace 2>&1
+// RUN: FileCheck %s < %t.trace
+
+// The inner loop has a dependency chain long enough for the scheduler to move
+// an operand-free yield if it admits the terminator to its DAG.
+// CHECK: vpto-scheduler: function=nested_bf16_publish mode=on
+// CHECK: vpto-scheduler: block=2 regions=1
+// CHECK-NEXT: vpto-scheduler: region=0 before=block-start after=terminator
+// CHECK-NOT: op=scf.yield
+// CHECK: vpto-scheduler: schedule-result block=2 region=0
+// CHECK-NOT: op=scf.yield
+
+module attributes {pto.target_arch = "a5", pto.backend = "vpto"} {
+  func.func @nested_bf16_publish(%dst: !pto.ptr<f32, ub>) attributes {pto.aiv} {
+    %c0 = arith.constant 0 : index
+    %c1 = arith.constant 1 : index
+    %c4 = arith.constant 4 : index
+    %c8 = arith.constant 8 : index
+    %c128 = arith.constant 128 : index
+    %c512 = arith.constant 512 : index
+    %src_offset = arith.constant 22912 : index
+    %bf16_ptr = pto.castptr %dst : !pto.ptr<f32, ub> -> !pto.ptr<bf16, ub>
+    %src = pto.addptr %bf16_ptr, %src_offset : <bf16, ub>, index -> <bf16, ub>
+    pto.vecscope {
+      scf.for %i = %c0 to %c8 step %c1 {
+        scf.for %j = %c0 to %c4 step %c1 {
+          %row = arith.muli %i, %c512 : index
+          %chunk = arith.muli %j, %c128 : index
+          %offset = arith.addi %row, %chunk : index
+          %raw = pto.vmi.vload %src[%offset] : !pto.ptr<bf16, ub>, index -> !pto.vmi.vreg<128xbf16>
+          %f32 = pto.vmi.vcvt %raw : !pto.vmi.vreg<128xbf16> -> !pto.vmi.vreg<128xf32>
+          pto.vmi.vstore %f32, %dst[%offset] : !pto.vmi.vreg<128xf32>, !pto.ptr<f32, ub>, index
+        }
+      }
+    }
+    return
+  }
+}
